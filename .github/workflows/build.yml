@@ -17,26 +17,6 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Descargar motor de voz sherpa-onnx (código Kotlin oficial)
-        run: |
-          mkdir -p app/src/main/java/com/k2fsa/sherpa/onnx
-          curl -L -o app/src/main/java/com/k2fsa/sherpa/onnx/Tts.kt \
-            https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/master/sherpa-onnx/kotlin-api/Tts.kt
-          echo "Descargado Tts.kt:"
-          head -5 app/src/main/java/com/k2fsa/sherpa/onnx/Tts.kt
-
-      - name: Descargar librerías nativas de sherpa-onnx (.so por arquitectura)
-        run: |
-          TAG=$(curl -s https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest | grep -oP '"tag_name":\s*"\K[^"]+')
-          echo "Última versión de sherpa-onnx: $TAG"
-          FILE="sherpa-onnx-${TAG}-android.tar.bz2"
-          URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/${TAG}/${FILE}"
-          echo "Descargando $URL"
-          curl -L -o sherpa-onnx-android.tar.bz2 "$URL"
-          tar xjf sherpa-onnx-android.tar.bz2 -C app/src/main
-          echo "Contenido de jniLibs:"
-          find app/src/main/jniLibs -maxdepth 2
-
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
