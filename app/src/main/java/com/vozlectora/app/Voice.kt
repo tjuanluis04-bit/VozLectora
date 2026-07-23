@@ -24,31 +24,21 @@ object VoiceCatalog {
     // Piper convertidos a ONNX y publicados por el proyecto sherpa-onnx:
     // https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
     // https://k2-fsa.github.io/sherpa/onnx/tts/all/  (catálogo completo, por si quieres agregar más)
+    // Solo se incluyen voces en español, de calidad "medium" o "high"
+    // (las "low"/"x_low" sonaban muy robóticas).
     private const val BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/"
 
     val voces: List<Voice> = listOf(
         // Español (España)
         Voice("es_ES-davefx-medium", "Dave · España", "Español (España)", Gender.MASCULINO,
             BASE + "vits-piper-es_ES-davefx-medium.tar.bz2"),
-        Voice("es_ES-carlfm-x_low", "Carl · España", "Español (España)", Gender.MASCULINO,
-            BASE + "vits-piper-es_ES-carlfm-x_low.tar.bz2"),
-        Voice("es_ES-mls_9972-low", "Voz 9972 · España", "Español (España)", Gender.FEMENINO,
-            BASE + "vits-piper-es_ES-mls_9972-low.tar.bz2"),
-        Voice("es_ES-mls_10246-low", "Voz 10246 · España", "Español (España)", Gender.MASCULINO,
-            BASE + "vits-piper-es_ES-mls_10246-low.tar.bz2"),
         Voice("es_ES-sharvard-medium", "Sharvard · España", "Español (España)", Gender.MASCULINO,
             BASE + "vits-piper-es_ES-sharvard-medium.tar.bz2"),
         // Español (México)
-        Voice("es_MX-ald-medium", "Ald · México", "Español (México)", Gender.MASCULINO,
-            BASE + "vits-piper-es_MX-ald-medium.tar.bz2"),
         Voice("es_MX-claude-high", "Claude · México", "Español (México)", Gender.FEMENINO,
             BASE + "vits-piper-es_MX-claude-high.tar.bz2"),
-        // Inglés (para quien lo necesite)
-        Voice("en_US-amy-medium", "Amy · Inglés (US)", "English (US)", Gender.FEMENINO,
-            BASE + "vits-piper-en_US-amy-medium.tar.bz2"),
-        Voice("en_US-ryan-medium", "Ryan · Inglés (US)", "English (US)", Gender.MASCULINO,
-            BASE + "vits-piper-en_US-ryan-medium.tar.bz2"),
-        Voice("en_GB-alan-medium", "Alan · Inglés (UK)", "English (UK)", Gender.MASCULINO,
-            BASE + "vits-piper-en_GB-alan-medium.tar.bz2"),
+        // Español (Argentina)
+        Voice("es_AR-daniela-high", "Daniela · Argentina", "Español (Argentina)", Gender.FEMENINO,
+            BASE + "vits-piper-es_AR-daniela-high.tar.bz2"),
     )
 }

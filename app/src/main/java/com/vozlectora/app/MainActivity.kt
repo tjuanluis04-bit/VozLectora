@@ -1,6 +1,9 @@
 package com.vozlectora.app
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.*
@@ -22,7 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
 
@@ -46,6 +52,7 @@ fun PantallaPrincipal(viewModel: MainViewModel) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     var expandido by remember { mutableStateOf(false) }
     var mostrarDialogoImportar by remember { mutableStateOf(false) }
+    var mostrarDialogoPausas by remember { mutableStateOf(false) }
     var uriPendiente by remember { mutableStateOf<Uri?>(null) }
 
     val selectorZip = rememberLauncherForActivityResult(
@@ -53,6 +60,25 @@ fun PantallaPrincipal(viewModel: MainViewModel) {
     ) { uri: Uri? ->
         uriPendiente = uri
         if (uri != null) mostrarDialogoImportar = true
+    }
+
+    // En Android 9 o anterior hace falta el permiso en tiempo de ejecución
+    // para poder guardar el mp3 en Música/VozLectora.
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val solicitarPermiso = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        if (concedido) viewModel.exportarMp3("voz_${System.currentTimeMillis()}.mp3")
+    }
+
+    fun exportarConPermiso() {
+        val necesitaPermiso = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            ContextCompat.checkSelfPermission(contexto, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        if (necesitaPermiso) {
+            solicitarPermiso.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            viewModel.exportarMp3("voz_${System.currentTimeMillis()}.mp3")
+        }
     }
 
     Column(
@@ -98,6 +124,16 @@ fun PantallaPrincipal(viewModel: MainViewModel) {
             }
         }
 
+        Column {
+            Text("Velocidad: ${String.format("%.2fx", estado.velocidad)}")
+            Slider(
+                value = estado.velocidad,
+                onValueChange = { viewModel.actualizarVelocidad(it) },
+                valueRange = 0.5f..2.0f,
+                steps = 14,
+            )
+        }
+
         if (estado.descargando) {
             Column {
                 Text("Descargando voz… ${estado.progresoDescarga}%")
@@ -119,7 +155,7 @@ fun PantallaPrincipal(viewModel: MainViewModel) {
             }
 
             Button(
-                onClick = { viewModel.exportarMp3("voz_${System.currentTimeMillis()}.mp3") },
+                onClick = { exportarConPermiso() },
                 enabled = estado.texto.isNotBlank() && !estado.exportando && !estado.reproduciendo
             ) {
                 Icon(Icons.Filled.Save, contentDescription = null)
@@ -128,10 +164,17 @@ fun PantallaPrincipal(viewModel: MainViewModel) {
             }
         }
 
-        OutlinedButton(onClick = { selectorZip.launch(arrayOf("application/zip")) }) {
-            Icon(Icons.Filled.Upload, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text("Importar voz (.zip)")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { selectorZip.launch(arrayOf("application/zip")) }) {
+                Icon(Icons.Filled.Upload, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Importar voz")
+            }
+            OutlinedButton(onClick = { mostrarDialogoPausas = true }) {
+                Icon(Icons.Filled.Settings, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Pausas")
+            }
         }
 
         estado.mensaje?.let { mensaje ->
@@ -146,6 +189,17 @@ fun PantallaPrincipal(viewModel: MainViewModel) {
                 mostrarDialogoImportar = false
             },
             onCancelar = { mostrarDialogoImportar = false }
+        )
+    }
+
+    if (mostrarDialogoPausas) {
+        DialogoPausas(
+            configActual = estado.pausas,
+            onConfirmar = {
+                viewModel.actualizarPausas(it)
+                mostrarDialogoPausas = false
+            },
+            onCancelar = { mostrarDialogoPausas = false }
         )
     }
 }
@@ -181,4 +235,61 @@ fun DialogoImportarVoz(onConfirmar: (String, Gender) -> Unit, onCancelar: () -> 
             TextButton(onClick = onCancelar) { Text("Cancelar") }
         }
     )
+}
+
+@Composable
+fun DialogoPausas(
+    configActual: TextChunker.ConfigPausas,
+    onConfirmar: (TextChunker.ConfigPausas) -> Unit,
+    onCancelar: () -> Unit,
+) {
+    var punto by remember { mutableStateOf(configActual.punto.toFloat()) }
+    var coma by remember { mutableStateOf(configActual.coma.toFloat()) }
+    var puntoYComa by remember { mutableStateOf(configActual.puntoYComa.toFloat()) }
+    var dosPuntos by remember { mutableStateOf(configActual.dosPuntos.toFloat()) }
+    var comillas by remember { mutableStateOf(configActual.comillas.toFloat()) }
+    var saltoDeLinea by remember { mutableStateOf(configActual.saltoDeLinea.toFloat()) }
+
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text("Duración de pausas") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                ControlPausa("Punto ( . ! ? )", punto) { punto = it }
+                ControlPausa("Coma ( , )", coma) { coma = it }
+                ControlPausa("Punto y coma ( ; )", puntoYComa) { puntoYComa = it }
+                ControlPausa("Dos puntos ( : )", dosPuntos) { dosPuntos = it }
+                ControlPausa("Comillas ( \" )", comillas) { comillas = it }
+                ControlPausa("Salto de línea", saltoDeLinea) { saltoDeLinea = it }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onConfirmar(
+                    TextChunker.ConfigPausas(
+                        punto = punto.roundToInt(),
+                        coma = coma.roundToInt(),
+                        puntoYComa = puntoYComa.roundToInt(),
+                        dosPuntos = dosPuntos.roundToInt(),
+                        comillas = comillas.roundToInt(),
+                        saltoDeLinea = saltoDeLinea.roundToInt(),
+                    )
+                )
+            }) { Text("Guardar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar) { Text("Cancelar") }
+        }
+    )
+}
+
+@Composable
+private fun ControlPausa(etiqueta: String, valor: Float, onCambio: (Float) -> Unit) {
+    Column {
+        Text("$etiqueta: ${valor.roundToInt()} ms")
+        Slider(value = valor, onValueChange = onCambio, valueRange = 0f..1500f)
+    }
 }
